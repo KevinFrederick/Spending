@@ -2,7 +2,12 @@ package com.kevinfreyap.jetspending.ui.navigation
 
 sealed class Screen(val route: String) {
     data object OnBoarding: Screen("onboarding")
-    data object SignUp: Screen("sign_up")
+    data object SignUp: Screen("sign_up") {
+        const val ROUTE_WITH_ARGS = "sign_up?showGuestButton={showGuestButton}"
+        fun createRoute(showGuestButton: Boolean = true): String {
+            return "sign_up?showGuestButton=$showGuestButton"
+        }
+    }
     data object SignIn: Screen("sign_in")
     data object Dashboard: Screen("dashboard")
     data object Report: Screen("report") {

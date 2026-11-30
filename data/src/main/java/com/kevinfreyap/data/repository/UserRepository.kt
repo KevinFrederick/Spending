@@ -2,6 +2,7 @@ package com.kevinfreyap.data.repository
 
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
 import com.kevinfreyap.data.mapper.NotificationPrefMapper
@@ -40,82 +41,98 @@ class UserRepository @Inject constructor(
             userPreferences.getUser().collect { localUser ->
                 val currentUser = firebaseAuth.currentUser
 
-                val isUserMismatchOrMissing = localUser == null ||
-                        (currentUser != null && localUser.uid != currentUser.uid) ||
-                        localUser.uid.isBlank() ||
-                        localUser.email.isBlank() ||
-                        localUser.displayName.isBlank()
-
-                if (!isUserMismatchOrMissing) {
-                    trySend(localUser)
-                } else if (currentUser != null) {
-                    val isSameUser = localUser?.uid == currentUser.uid
-
-                    val userHasPassword = currentUser.providerData.any {
-                        it.providerId == EmailAuthProvider.PROVIDER_ID
+                when {
+                    localUser?.uid == User.GUEST_UID -> {
+                        trySend(localUser)
                     }
 
-                    val fallbackName = currentUser.displayName
-                        ?.ifBlank { null }
-                        ?: currentUser.email?.substringBefore("@")
-                        ?.replaceFirstChar { it.uppercase() }
-                        ?: "User"
+                    localUser != null && currentUser != null && localUser.uid == currentUser.uid && localUser.displayName.isNotBlank() -> {
+                        trySend(localUser)
+                    }
 
-                    val fallbackUser = User(
-                        uid = currentUser.uid,
-                        email = if (isSameUser && localUser.email.isNotBlank()) localUser.email else (currentUser.email ?: ""),
-                        displayName = if (isSameUser && localUser.displayName.isNotBlank()) localUser.displayName else fallbackName,
-                        photoUrl = if (isSameUser && !localUser.photoUrl.isNullOrBlank()) localUser.photoUrl else currentUser.photoUrl?.toString(),
-                        hasPassword = if (isSameUser) localUser.hasPassword else userHasPassword,
-                        currency = localUser.takeIf { isSameUser }?.currency ?: AppCurrency.DEFAULT
-                    )
+                    currentUser != null -> {
+                        val fallbackUser = createFallbackUser(currentUser, localUser)
 
-                    this@callbackFlow.launch(Dispatchers.IO) {
-                        try {
-                            val snapshot = firestore.collection(USER_COLLECTION)
-                                .document(currentUser.uid)
-                                .get()
-                                .await()
-
-                            if (snapshot.exists()) {
-                                val firestoreUser = snapshot.toObject(UserFirestore::class.java)
-                                if (firestoreUser != null && firestoreUser.name.isNotBlank()) {
-                                    val updatedUser = User(
-                                        uid = currentUser.uid,
-                                        email = firestoreUser.email.ifBlank { currentUser.email ?: "" },
-                                        displayName = firestoreUser.name,
-                                        photoUrl = firestoreUser.photoUrl.ifBlank { currentUser.photoUrl?.toString() },
-                                        hasPassword = userHasPassword || firestoreUser.hasPassword,
-                                        currency = try {
-                                            AppCurrency.valueOf(firestoreUser.currency)
-                                        } catch (_: Exception) {
-                                            fallbackUser.currency
-                                        }
-                                    )
-                                    userPreferences.saveUser(updatedUser)
-                                    trySend(updatedUser)
-                                } else {
-                                    userPreferences.saveUser(fallbackUser)
-                                    trySend(fallbackUser)
-                                }
-                            } else {
-                                userPreferences.saveUser(fallbackUser)
-                                trySend(fallbackUser)
+                        this@callbackFlow.launch(Dispatchers.IO) {
+                            fetchAndSaveFirestoreProfile(currentUser, fallbackUser) { user ->
+                                trySend(user)
                             }
-                        } catch (e: Exception) {
-                            errorReporter.recordException(e)
-                            userPreferences.saveUser(fallbackUser)
-                            trySend(fallbackUser)
                         }
                     }
-                } else {
-                    trySend(null)
+
+                    else -> {
+                        trySend(null)
+                    }
                 }
             }
         }
 
         awaitClose {
             preferencesJob.cancel()
+        }
+    }
+
+    private fun createFallbackUser(currentUser: FirebaseUser, localUser: User?): User {
+        val isSameUser = localUser != null && localUser.uid == currentUser.uid
+        val userHasPassword = currentUser.providerData.any {
+            it.providerId == EmailAuthProvider.PROVIDER_ID
+        }
+        val fallbackName = currentUser.displayName
+            ?.ifBlank { null }
+            ?: currentUser.email?.substringBefore("@")
+            ?.replaceFirstChar { it.uppercase() }
+            ?: "User"
+
+        return User(
+            uid = currentUser.uid,
+            email = if (isSameUser && localUser.email.isNotBlank()) localUser.email else (currentUser.email ?: ""),
+            displayName = if (isSameUser && localUser.displayName.isNotBlank()) localUser.displayName else fallbackName,
+            photoUrl = if (isSameUser && !localUser.photoUrl.isNullOrBlank()) localUser.photoUrl else currentUser.photoUrl?.toString(),
+            hasPassword = if (isSameUser) localUser.hasPassword else userHasPassword,
+            currency = if (isSameUser) localUser.currency else AppCurrency.DEFAULT
+        )
+    }
+
+    private suspend fun fetchAndSaveFirestoreProfile(
+        currentUser: FirebaseUser,
+        fallbackUser: User,
+        onUserReady: (User) -> Unit
+    ) {
+        try {
+            val snapshot = firestore.collection(USER_COLLECTION)
+                .document(currentUser.uid)
+                .get()
+                .await()
+
+            if (snapshot.exists()) {
+                val firestoreUser = snapshot.toObject(UserFirestore::class.java)
+                if (firestoreUser != null && firestoreUser.name.isNotBlank()) {
+                    val userHasPassword = currentUser.providerData.any {
+                        it.providerId == EmailAuthProvider.PROVIDER_ID
+                    }
+                    val updatedUser = User(
+                        uid = currentUser.uid,
+                        email = firestoreUser.email.ifBlank { currentUser.email ?: "" },
+                        displayName = firestoreUser.name,
+                        photoUrl = firestoreUser.photoUrl.ifBlank { currentUser.photoUrl?.toString() },
+                        hasPassword = userHasPassword || firestoreUser.hasPassword,
+                        currency = try {
+                            AppCurrency.valueOf(firestoreUser.currency)
+                        } catch (_: Exception) {
+                            fallbackUser.currency
+                        }
+                    )
+                    userPreferences.saveUser(updatedUser)
+                    onUserReady(updatedUser)
+                    return
+                }
+            }
+            userPreferences.saveUser(fallbackUser)
+            onUserReady(fallbackUser)
+        } catch (e: Exception) {
+            errorReporter.recordException(e)
+            userPreferences.saveUser(fallbackUser)
+            onUserReady(fallbackUser)
         }
     }
 

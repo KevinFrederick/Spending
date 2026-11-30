@@ -3,6 +3,7 @@ package com.kevinfreyap.jetspending.ui.screen.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kevinfreyap.domain.error.ErrorReporter
+import com.kevinfreyap.domain.model.User
 import com.kevinfreyap.domain.usecase.authentication.LogoutUseCase
 import com.kevinfreyap.domain.usecase.currency.GetCurrencyUseCase
 import com.kevinfreyap.domain.usecase.currency.SetCurrencyUseCase
@@ -61,7 +62,8 @@ class SettingsViewModel @Inject constructor(
             val profile = ProfileCardState(
                 imageUrl = user.photoUrl,
                 name = user.displayName.ifBlank { "User" },
-                email = user.email
+                email = user.email,
+                isGuestUser = user.uid == User.GUEST_UID
             )
 
             SettingsState(

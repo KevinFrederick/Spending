@@ -58,7 +58,15 @@ fun AppNavHost(
                 }
             )
         }
-        composable(Screen.SignUp.route) {
+        composable(
+            route = Screen.SignUp.ROUTE_WITH_ARGS,
+            arguments = listOf(
+                navArgument("showGuestButton") {
+                    type = NavType.BoolType
+                    defaultValue = true
+                }
+            )
+        ) {
             SignUpScreen(
                 onNavigate = { destination ->
                     when(destination) {
@@ -151,6 +159,13 @@ fun AppNavHost(
                         }
                         SettingsNavigation.NavigateToSecurity -> {
                             navController.navigate(Screen.PrivacySecurity.route)
+                        }
+                        SettingsNavigation.NavigateToSignUp -> {
+                            navController.navigate(
+                                Screen.SignUp.createRoute(
+                                    showGuestButton = false
+                                )
+                            )
                         }
                     }
                 }

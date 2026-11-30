@@ -44,6 +44,7 @@
     <string name="dialog_title_reset_password">Reset password</string>
 
     <string name="description_log_out">Unsynced local data will be removed. Sign in again to restore synced data.</string>
+    <string name="description_log_out_guest_user">All local data on this device will be permanently deleted. Create an account first to back up your data.</string>
     <string name="description_delete_transaction">This transaction will be permanently removed and cannot be undone</string>
     <string name="description_transaction_missing">This transaction may have been deleted or is unavailable</string>
     <string name="description_discard_change_transaction">Your unsaved transaction details will be lost.</string>
@@ -160,10 +161,12 @@
     <string name="btn_sign_in">Sign In</string>
     <string name="btn_sign_up">Sign Up</string>
     <string name="btn_continue_with_google">Continue with Google</string>
+    <string name="btn_continue_as_guest">Continue without Account</string>
     <string name="btn_settings">Settings</string>
 
     <string name="btn_txt_see_all">See all</string>
     <string name="btn_txt_edit_profile">Edit profile</string>
+    <string name="btn_txt_create_account">Create account</string>
 
     <string name="btn_keep_editing">Keep editing</string>
     <string name="btn_apply_filters">Apply filters</string>

@@ -58,6 +58,7 @@ import com.kevinfreyap.jetspending.ui.components.ViewGoogleBtn
 import com.kevinfreyap.jetspending.ui.components.ViewTextInputField
 import com.kevinfreyap.jetspending.ui.components.ViewTopBar
 import com.kevinfreyap.jetspending.ui.components.ViewAnnotatedTextButton
+import com.kevinfreyap.jetspending.ui.components.ViewOutlinedButton
 import com.kevinfreyap.jetspending.ui.components.ViewPrimaryButton
 import com.kevinfreyap.jetspending.ui.navigation.SignUpNavigation
 import com.kevinfreyap.jetspending.ui.state.SignUpState
@@ -152,17 +153,19 @@ private fun SignUpContent(
             )
         },
         bottomBar = {
-            ViewAnnotatedTextButton(
-                labelText = stringResource(R.string.annotated_label_have_account_already),
-                textButton = stringResource(R.string.btn_sign_in),
-                onClick = {
-                    onNavigate(SignUpNavigation.NavigateToSignIn)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 32.dp)
-                    .navigationBarsPadding(),
-            )
+            if (state.isGuestBtnVisible) {
+                ViewAnnotatedTextButton(
+                    labelText = stringResource(R.string.annotated_label_have_account_already),
+                    textButton = stringResource(R.string.btn_sign_in),
+                    onClick = {
+                        onNavigate(SignUpNavigation.NavigateToSignIn)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 32.dp)
+                        .navigationBarsPadding(),
+                )
+            }
         }
     ) { innerPadding ->
         Column (
@@ -340,6 +343,29 @@ private fun SignUpContent(
             ViewGoogleBtn(
                 onClick = onGoogleClicked,
             )
+
+            Spacer(
+                modifier = Modifier
+                    .height(8.dp)
+            )
+
+            if (state.isGuestBtnVisible) {
+                ViewOutlinedButton(
+                    text = stringResource(R.string.btn_continue_as_guest),
+                    onClick = {
+                        onAction(SignUpAction.OnContinueAsGuest)
+                    },
+                    icon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_person_24),
+                            contentDescription = null
+                        )
+                    },
+                    contentColor = Theme.custom.primaryTextColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                )
+            }
         }
     }
 }

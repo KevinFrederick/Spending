@@ -84,6 +84,21 @@ class TransactionMapper @Inject constructor(
         )
     }
 
+    fun mapTransactionEntityToFirestore(entity: TransactionEntity): TransactionFirestore {
+        return TransactionFirestore(
+            id = entity.id,
+            name = entity.name,
+            amount = entity.amount.toPlainString(),
+            currency = entity.currency.name,
+            type = entity.type.name,
+            categoryId = entity.categoryId,
+            date = Timestamp(entity.date.epochSecond, entity.date.nano),
+            stringDate = entity.stringDate,
+            notes = entity.notes,
+            lastUpdated = entity.lastUpdated
+        )
+    }
+
     fun mapTransactionFirestoreToEntity(firestore: TransactionFirestore): TransactionEntity {
         return TransactionEntity(
             id = firestore.id,
