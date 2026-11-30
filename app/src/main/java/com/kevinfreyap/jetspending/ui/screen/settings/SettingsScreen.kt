@@ -324,7 +324,11 @@ private fun SettingsContent(
             ViewAppDialog(
                 dialogType = DialogType.DESTRUCTIVE,
                 title = stringResource(R.string.dialog_logout),
-                message = stringResource(R.string.description_log_out),
+                message = if (state.profile.isGuestUser) {
+                    stringResource(R.string.description_log_out_guest_user)
+                } else {
+                    stringResource(R.string.description_log_out)
+                },
                 confirmText = stringResource(R.string.btn_sign_out),
                 onConfirm = {
                     onAction(

@@ -15,8 +15,10 @@ import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.kevinfreyap.data.mapper.TransactionMapper
 import com.kevinfreyap.data.mapper.UserMapper
 import com.kevinfreyap.data.source.local.UserPreferences
+import com.kevinfreyap.data.source.local.dao.TransactionDao
 import com.kevinfreyap.data.source.local.db.AppDatabase
 import com.kevinfreyap.data.source.remote.firebase.UserFirestore
 import com.kevinfreyap.data.utils.DataConstants.USER_COLLECTION
@@ -27,11 +29,10 @@ import com.kevinfreyap.domain.model.AuthenticationRequest
 import com.kevinfreyap.domain.model.User
 import com.kevinfreyap.domain.repository.IAuthenticationRepository
 import com.kevinfreyap.domain.resource.DomainResult
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.tasks.await
 import java.lang.Exception
 import javax.inject.Inject
@@ -41,30 +42,20 @@ class AuthenticationRepository @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val userPreferences: UserPreferences,
     private val database: AppDatabase,
+    private val transactionDao: TransactionDao,
     private val userMapper: UserMapper,
+    private val transactionMapper: TransactionMapper,
     private val errorReporter: ErrorReporter,
 ) : IAuthenticationRepository {
 
-    override fun getAuthState(): Flow<Boolean> = callbackFlow {
-        val authListener = FirebaseAuth.AuthStateListener { auth ->
-            val user = auth.currentUser
-            if (user != null) {
-                errorReporter.setUserId(user.uid)
+    override fun getAuthState(): Flow<Boolean> =
+        userPreferences.getUser()
+            .onEach { user ->
+                if (user != null && user.uid != User.GUEST_UID) {
+                    errorReporter.setUserId(user.uid)
+                }
             }
-        }
-        firebaseAuth.addAuthStateListener(authListener)
-
-        val userCollector = launch {
-            userPreferences.getUser().collect { user ->
-                trySend(user != null || firebaseAuth.currentUser != null)
-            }
-        }
-
-        awaitClose {
-            firebaseAuth.removeAuthStateListener(authListener)
-            userCollector.cancel()
-        }
-    }
+            .map { user -> user != null }
 
     override suspend fun authWithGoogle(idToken: String): DomainResult<Unit> {
         return try {
@@ -74,8 +65,11 @@ class AuthenticationRepository @Inject constructor(
 
             if (user != null) {
                 errorReporter.setUserId(user.uid)
-                val userFirestore = updateOrSaveToFirestore(user)
-                handleAuthResult(userFirestore)
+                val (userFirestore, isNewAccount) = updateOrSaveToFirestore(user)
+                handleAuthResult(
+                    firestoreUser = userFirestore,
+                    isNewAccount = isNewAccount
+                )
             } else {
                 DomainResult.Failure(Exception("Firebase returned null user after Google authentication"))
             }
@@ -104,12 +98,11 @@ class AuthenticationRepository @Inject constructor(
     }
 
     override suspend fun isUserLoggedIn(): Boolean {
-        val user = firebaseAuth.currentUser
-        if (user != null) {
-            errorReporter.setUserId(user.uid)
-            return true
+        val localUser = userPreferences.getUser().firstOrNull() ?: return false
+        if (localUser.uid != User.GUEST_UID) {
+            errorReporter.setUserId(localUser.uid)
         }
-        return userPreferences.getUser().firstOrNull() != null
+        return true
     }
 
     override suspend fun register(authRequest: AuthenticationRequest): DomainResult<Unit> {
@@ -142,7 +135,10 @@ class AuthenticationRepository @Inject constructor(
                 .set(userFirestore)
                 .await()
 
-            handleAuthResult(userFirestore)
+            handleAuthResult(
+                firestoreUser = userFirestore,
+                isNewAccount = true
+            )
         } catch (_: FirebaseAuthUserCollisionException) {
             DomainResult.ValidationFailed(
                 listOf(ValidationError.AuthenticationEmailAlreadyUsed)
@@ -165,8 +161,11 @@ class AuthenticationRepository @Inject constructor(
 
             errorReporter.setUserId(user.uid)
 
-            val userFirestore = updateOrSaveToFirestore(user)
-            handleAuthResult(userFirestore)
+            val (userFirestore, isNewAccount) = updateOrSaveToFirestore(user)
+            handleAuthResult(
+                firestoreUser = userFirestore,
+                isNewAccount = isNewAccount
+            )
         } catch (_: FirebaseAuthInvalidCredentialsException) {
             DomainResult.ValidationFailed(
                 listOf(ValidationError.AuthenticationWrongPassword)
@@ -285,7 +284,12 @@ class AuthenticationRepository @Inject constructor(
 
     override suspend fun logout(): DomainResult<Unit> {
         return try {
-            userPreferences.clearSession()
+            try {
+                firebaseAuth.signOut()
+            } catch (e: Exception) {
+                errorReporter.log("Server logout failed: ${e.message}")
+                errorReporter.recordException(e)
+            }
 
             try {
                 database.withTransaction {
@@ -296,12 +300,7 @@ class AuthenticationRepository @Inject constructor(
                 errorReporter.recordException(e)
             }
 
-            try {
-                firebaseAuth.signOut()
-            } catch (e: Exception) {
-                errorReporter.log("Server logout failed: ${e.message}")
-                errorReporter.recordException(e)
-            }
+            userPreferences.clearSession()
 
             DomainResult.Success(Unit)
         } catch (e: Exception) {
@@ -325,12 +324,27 @@ class AuthenticationRepository @Inject constructor(
                 user.reauthenticate(credential).await()
             }
 
+            val txCollection = firestore.collection(USER_COLLECTION)
+                .document(uid)
+                .collection("transactions")
+
+            val txSnapshot = txCollection.get().await()
+            txSnapshot.documents.chunked(450).forEach { chunk ->
+                val batch = firestore.batch()
+                chunk.forEach { doc -> batch.delete(doc.reference) }
+                batch.commit().await()
+            }
+
             firestore.collection(USER_COLLECTION)
                 .document(uid)
                 .delete()
                 .await()
 
             userPreferences.clearSession()
+            database.withTransaction {
+                transactionDao.deleteAllTransactions()
+            }
+
             user.delete().await()
 
             DomainResult.Success(Unit)
@@ -348,9 +362,36 @@ class AuthenticationRepository @Inject constructor(
         }
     }
 
-    private suspend fun handleAuthResult(user: UserFirestore): DomainResult<Unit> {
+    private suspend fun handleAuthResult(
+        firestoreUser: UserFirestore,
+        isNewAccount: Boolean = false
+    ): DomainResult<Unit> {
         return try {
-            val domainUser = userMapper.mapFirebaseUserToUser(user)
+            val currentLocalUser = userPreferences.getUser().firstOrNull()
+            val wasGuest = currentLocalUser?.uid == User.GUEST_UID
+
+            // Preserve the currency the guest selected while using the app offline
+            val finalCurrency = if (wasGuest && isNewAccount) {
+                currentLocalUser.currency
+            } else {
+                runCatching { AppCurrency.valueOf(firestoreUser.currency) }
+                    .getOrDefault(AppCurrency.DEFAULT)
+            }
+
+            val domainUser = userMapper.mapFirebaseUserToUser(firestoreUser).copy(
+                currency = finalCurrency
+            )
+
+            if (wasGuest) {
+                migrateGuestTransactionsToFirestore(newUid = domainUser.uid)
+
+                if (isNewAccount && finalCurrency.name != firestoreUser.currency) {
+                    firestore.collection(USER_COLLECTION)
+                        .document(domainUser.uid)
+                        .update("currency", finalCurrency.name)
+                        .await()
+                }
+            }
             userPreferences.saveUser(domainUser)
             DomainResult.Success(Unit)
         } catch (e: Exception) {
@@ -359,7 +400,7 @@ class AuthenticationRepository @Inject constructor(
         }
     }
 
-    private suspend fun updateOrSaveToFirestore(user: FirebaseUser): UserFirestore {
+    private suspend fun updateOrSaveToFirestore(user: FirebaseUser): Pair<UserFirestore, Boolean> {
         val userDocRef = firestore.collection(USER_COLLECTION).document(user.uid)
         val snapshot = userDocRef.get().await()
 
@@ -385,7 +426,7 @@ class AuthenticationRepository @Inject constructor(
                 uid = firestoreUser.uid.ifBlank { user.uid },
                 email = firestoreUser.email.ifBlank { user.email ?: "" },
                 name = savedName
-            )
+            ) to false
         } else {
             val fallbackName = user.displayName?.ifBlank { null }
                 ?: user.email?.substringBefore("@")?.replaceFirstChar { it.uppercase() }
@@ -411,7 +452,7 @@ class AuthenticationRepository @Inject constructor(
                 errorReporter.recordException(e)
             }
 
-            restoredUser
+            restoredUser to true
         }
     }
 
@@ -428,6 +469,26 @@ class AuthenticationRepository @Inject constructor(
         } catch (e: Exception) {
             errorReporter.log("Failed to update hasPassword in Firestore: ${e.message}")
             errorReporter.recordException(e)
+        }
+    }
+
+    private suspend fun migrateGuestTransactionsToFirestore(newUid: String) {
+        val localTransactions = transactionDao.getAllTransactionsSnapshot()
+        if (localTransactions.isEmpty()) return
+
+        val userTransactionsRef = firestore
+            .collection(USER_COLLECTION)
+            .document(newUid)
+            .collection("transactions")
+
+        localTransactions.chunked(450).forEach { chunk ->
+            val batch = firestore.batch()
+            chunk.forEach { entity ->
+                val docRef = userTransactionsRef.document(entity.id)
+                val dto = transactionMapper.mapTransactionEntityToFirestore(entity)
+                batch.set(docRef, dto, SetOptions.merge())
+            }
+            batch.commit().await()
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.kevinfreyap.data.repository
 
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.kevinfreyap.data.BuildConfig
 import com.kevinfreyap.data.mapper.ExchangeRatesMapper
@@ -15,6 +16,7 @@ import com.kevinfreyap.domain.repository.IExchangeRatesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.lang.Exception
@@ -26,6 +28,7 @@ class ExchangeRatesRepository @Inject constructor(
     private val apiService: ApiService,
     private val exchangeRatesDao: ExchangeRatesDao,
     private val firestore: FirebaseFirestore,
+    private val firebaseAuth: FirebaseAuth,
     private val exchangeRatesMapper: ExchangeRatesMapper,
     private val errorReporter: ErrorReporter,
 ): IExchangeRatesRepository {
@@ -43,34 +46,38 @@ class ExchangeRatesRepository @Inject constructor(
         }
         if (isDataComplete) return@withContext
 
+        val isAuthenticated = firebaseAuth.currentUser != null
+
         // Check Firestore
-        try {
-            val snapshot = firestore.collection(EXCHANGE_RATES_COLLECTION)
-                .document(dateKey)
-                .get()
-                .await()
+        if (isAuthenticated) {
+            try {
+                val snapshot = firestore.collection(EXCHANGE_RATES_COLLECTION)
+                    .document(dateKey)
+                    .get()
+                    .await()
 
-            if (snapshot.exists()) {
-                val firestoreRates = snapshot.toObject(ExchangeRatesFirestore::class.java)
-                if (firestoreRates != null) {
-                    val ratesEntity = exchangeRatesMapper.mapRatesFirestoreToEntity(firestoreRates)
-                    exchangeRatesDao.insertRates(ratesEntity)
+                if (snapshot.exists()) {
+                    val firestoreRates = snapshot.toObject(ExchangeRatesFirestore::class.java)
+                    if (firestoreRates != null) {
+                        val ratesEntity = exchangeRatesMapper.mapRatesFirestoreToEntity(firestoreRates)
+                        exchangeRatesDao.insertRates(ratesEntity)
 
-                    val isDataComplete = requiredCurrencies.all {
-                        firestoreRates.rates.containsKey(it)
-                    }
+                        val isDataComplete = requiredCurrencies.all {
+                            firestoreRates.rates.containsKey(it)
+                        }
 
-                    if (isDataComplete) {
-                        return@withContext
-                    } else {
-                        errorReporter.log("Firestore exchange rate data incomplete for date: $dateKey")
+                        if (isDataComplete) {
+                            return@withContext
+                        } else {
+                            errorReporter.log("Firestore exchange rate data incomplete for date: $dateKey")
+                        }
                     }
                 }
+            } catch (e: Exception) {
+                errorReporter.setCustomKey("failed_rate_date", dateKey)
+                errorReporter.log("Check Firestore error: ${e.message}")
+                errorReporter.recordException(e)
             }
-        } catch (e: Exception) {
-            errorReporter.setCustomKey("failed_rate_date", dateKey)
-            errorReporter.log("Check Firestore error: ${e.message}")
-            errorReporter.recordException(e)
         }
 
         // Check API
@@ -81,16 +88,18 @@ class ExchangeRatesRepository @Inject constructor(
             val apiResponse = apiService.getCurrencyExchange(fullUrl)
 
             val entity = exchangeRatesMapper.mapRatesResponseToEntity(apiResponse)
-            val firestoreObj = exchangeRatesMapper.mapRatesResponseToFirestore(apiResponse)
-
             exchangeRatesDao.insertRates(entity)
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    firestore.collection(EXCHANGE_RATES_COLLECTION)
-                        .document(dateKey)
-                        .set(firestoreObj)
-                } catch (e: Exception) {
-                    errorReporter.recordException(e)
+
+            if (isAuthenticated) {
+                val firestoreObj = exchangeRatesMapper.mapRatesResponseToFirestore(apiResponse)
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        firestore.collection(EXCHANGE_RATES_COLLECTION)
+                            .document(dateKey)
+                            .set(firestoreObj)
+                    } catch (e: Exception) {
+                        errorReporter.recordException(e)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -101,29 +110,37 @@ class ExchangeRatesRepository @Inject constructor(
     }
 
     override suspend fun syncDailyRates() {
-        firestore.collection(EXCHANGE_RATES_COLLECTION)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null || snapshot == null) {
+        if (firebaseAuth.currentUser == null) return
+
+        suspendCancellableCoroutine<Unit> { continuation ->
+            val registration = firestore.collection(EXCHANGE_RATES_COLLECTION)
+                .addSnapshotListener { snapshot, error ->
                     if (error != null) {
                         errorReporter.log("Sync Rates Error: ${error.message}")
                         errorReporter.recordException(error)
+                        return@addSnapshotListener
                     }
-                    return@addSnapshotListener
+
+                    if (snapshot == null) return@addSnapshotListener
+
+                    val rates = snapshot.documents.mapNotNull { documentSnapshot ->
+                        documentSnapshot.toObject(ExchangeRatesFirestore::class.java)
+                    }.map { ratesFirestore ->
+                        exchangeRatesMapper.mapRatesFirestoreToEntity(ratesFirestore)
+                    }
+
+                    CoroutineScope(Dispatchers.IO).launch {
+                        try {
+                            exchangeRatesDao.upsertRates(rates)
+                        } catch (e: Exception) {
+                            errorReporter.recordException(e)
+                        }
+                    }
                 }
 
-                val rates = snapshot.documents.mapNotNull { documentSnapshot ->
-                    documentSnapshot.toObject(ExchangeRatesFirestore::class.java)
-                }.map { ratesFirestore ->
-                    exchangeRatesMapper.mapRatesFirestoreToEntity(ratesFirestore)
-                }
-
-                CoroutineScope(Dispatchers.IO).launch {
-                    try {
-                        exchangeRatesDao.upsertRates(rates)
-                    } catch (e: Exception) {
-                        errorReporter.recordException(e)
-                    }
-                }
+            continuation.invokeOnCancellation {
+                registration.remove()
             }
+        }
     }
 }

@@ -199,6 +199,7 @@ private fun TransactionFormContent(
                 options = TransactionType.entries,
                 selectedOption = state.transactionType,
                 onOptionSelected = {
+                    focusManager.clearFocus()
                     onAction(
                         TransactionFormAction.TransactionMainAction.OnSelectTransactionType(
                             it
@@ -242,6 +243,7 @@ private fun TransactionFormContent(
             CategorySelectorCard(
                 selectedCategory = state.selectedCategory,
                 onClick = {
+                    focusManager.clearFocus()
                     onAction(
                         TransactionFormAction.TransactionOverlayAction.OnToggleCategoryBottomSheet(
                             isVisible = true

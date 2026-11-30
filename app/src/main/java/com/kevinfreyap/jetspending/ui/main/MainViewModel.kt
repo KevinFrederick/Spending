@@ -27,8 +27,10 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -57,6 +59,12 @@ class MainViewModel @Inject constructor(
 
     private val _isSessionUnlocked = MutableStateFlow(false)
 
+    private val initialStartDestination = getAuthStatus()
+        .take(1)
+        .map { isLoggedIn ->
+            if (isLoggedIn) Screen.Dashboard.route else Screen.OnBoarding.route
+        }
+
     private val _effects = Channel<MainEffect>(Channel.BUFFERED)
     val effects = _effects.receiveAsFlow()
 
@@ -64,6 +72,7 @@ class MainViewModel @Inject constructor(
         getTheme(),
         getCurrency(),
         checkConnection(),
+        initialStartDestination,
         combine(
             getAuthStatus(),
             getAppLockPreference(),
@@ -71,9 +80,7 @@ class MainViewModel @Inject constructor(
             _isSessionUnlocked,
             ::SecurityAndAuth
         )
-    ) { theme, selectedCurrency, isOnline, security ->
-        val startDestination = if (security.isLoggedIn) Screen.Dashboard.route else Screen.OnBoarding.route
-
+    ) { theme, selectedCurrency, isOnline, startDestination, security ->
         val effectiveUnlocked = !security.isLoggedIn || !security.isAppLockEnabled || security.isUnlocked
 
         MainActivityState.Success(

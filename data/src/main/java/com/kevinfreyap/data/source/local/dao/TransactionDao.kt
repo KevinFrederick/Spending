@@ -33,6 +33,9 @@ interface TransactionDao {
     ])
     fun getTransactions(rawQuery: SimpleSQLiteQuery): PagingSource<Int, PopulatedTransaction>
 
+    @Query("SELECT * FROM transactions")
+    suspend fun getAllTransactionsSnapshot(): List<TransactionEntity>
+
     @Transaction
     @Query("SELECT * FROM transactions ORDER BY date DESC LIMIT :limit")
     fun getLatestTransactions(limit: Int): Flow<List<PopulatedTransaction>>
