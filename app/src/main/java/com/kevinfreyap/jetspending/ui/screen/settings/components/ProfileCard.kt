@@ -74,21 +74,29 @@ fun ProfileCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Text(
-                    text = state.email,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Theme.custom.secondaryTextColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if(!state.isGuestUser) {
+                    Text(
+                        text = state.email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Theme.custom.secondaryTextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
 
-                Text(
-                    text = stringResource(R.string.btn_txt_edit_profile),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                    Text(
+                        text = stringResource(R.string.btn_txt_edit_profile),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.btn_txt_create_account),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
 
             Icon(
@@ -194,6 +202,7 @@ private fun ProfileCardPreview() {
                 imageUrl = null,
                 name = "John Doe",
                 email = "JohnDoe@email.com",
+                isGuestUser = true,
             ),
             onClick = {}
         )

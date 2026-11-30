@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 interface IAuthenticationRepository {
     fun getAuthState(): Flow<Boolean>
     suspend fun authWithGoogle(idToken: String): DomainResult<Unit>
+    suspend fun continueAsGuest(): DomainResult<Unit>
     suspend fun isUserLoggedIn(): Boolean
     suspend fun register(authRequest: AuthenticationRequest): DomainResult<Unit>
     suspend fun login(authRequest: AuthenticationRequest): DomainResult<Unit>

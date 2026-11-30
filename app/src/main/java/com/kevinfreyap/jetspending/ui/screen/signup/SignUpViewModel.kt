@@ -1,11 +1,13 @@
 package com.kevinfreyap.jetspending.ui.screen.signup
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kevinfreyap.domain.error.ErrorReporter
 import com.kevinfreyap.domain.error.Field
 import com.kevinfreyap.domain.resource.DomainResult
 import com.kevinfreyap.domain.usecase.authentication.AuthWithGoogleUseCase
+import com.kevinfreyap.domain.usecase.authentication.ContinueAsGuestUseCase
 import com.kevinfreyap.domain.usecase.authentication.SignUpUseCase
 import com.kevinfreyap.jetspending.R
 import com.kevinfreyap.jetspending.ui.action.SignUpAction
@@ -26,14 +28,30 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SignUpViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val signUpUseCase: SignUpUseCase,
     private val authWithGoogleUseCase: AuthWithGoogleUseCase,
+    private val continueAsGuestUseCase: ContinueAsGuestUseCase,
     private val errorReporter: ErrorReporter
 ): ViewModel() {
+    private val showGuestButton: Boolean = run {
+        when (
+            val raw = savedStateHandle.get<Any>("showGuestButton")
+        ) {
+            is Boolean -> raw
+            is String -> raw.toBoolean()
+            else -> false
+        }
+    }
+
     private val _uiEvent = Channel<UiEvent<SignUpNavigation>>()
     val uiEvent = _uiEvent.receiveAsFlow()
 
-    private val _state = MutableStateFlow(SignUpState())
+    private val _state = MutableStateFlow(
+        SignUpState(
+            isGuestBtnVisible = showGuestButton
+        )
+    )
     val state = _state.asStateFlow()
 
     fun onAction(action: SignUpAction) {
@@ -43,6 +61,7 @@ class SignUpViewModel @Inject constructor(
             is SignUpAction.OnConfirmPasswordChanged -> onConfirmPassChange(action.confirmPassword)
             is SignUpAction.OnGoogleAuthClicked -> onAuthWithGoogle(action.idToken)
             is SignUpAction.OnSignUpClicked -> onSignUpClicked()
+            is SignUpAction.OnContinueAsGuest -> onContinueAsGuest()
         }
     }
 
@@ -157,6 +176,36 @@ class SignUpViewModel @Inject constructor(
                         currentState.copy(
                             authStatus = UiState.Failure(result.throwable)
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onContinueAsGuest() {
+        if (_state.value.authStatus is UiState.Loading) return
+
+        _state.update { currentState ->
+            currentState.copy(authStatus = UiState.Loading)
+        }
+
+        viewModelScope.launch {
+            when (val result = continueAsGuestUseCase()) {
+                is DomainResult.Success -> {
+                    _state.update { currentState ->
+                        currentState.copy(authStatus = UiState.Success(Unit))
+                    }
+                    _uiEvent.send(UiEvent.Navigate(SignUpNavigation.NavigateToDashboard))
+                }
+                is DomainResult.ValidationFailed -> {
+                    _state.update { currentState ->
+                        currentState.copy(authStatus = UiState.ValidationErrors(result.errors.toUIError()))
+                    }
+                }
+                is DomainResult.Failure -> {
+                    errorReporter.recordException(result.throwable)
+                    _state.update { currentState ->
+                        currentState.copy(authStatus = UiState.Failure(result.throwable))
                     }
                 }
             }

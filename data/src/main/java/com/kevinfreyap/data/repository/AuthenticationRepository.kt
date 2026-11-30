@@ -22,12 +22,16 @@ import com.kevinfreyap.data.source.remote.firebase.UserFirestore
 import com.kevinfreyap.data.utils.DataConstants.USER_COLLECTION
 import com.kevinfreyap.domain.error.ErrorReporter
 import com.kevinfreyap.domain.error.ValidationError
+import com.kevinfreyap.domain.model.AppCurrency
 import com.kevinfreyap.domain.model.AuthenticationRequest
+import com.kevinfreyap.domain.model.User
 import com.kevinfreyap.domain.repository.IAuthenticationRepository
 import com.kevinfreyap.domain.resource.DomainResult
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.lang.Exception
 import javax.inject.Inject
@@ -42,20 +46,23 @@ class AuthenticationRepository @Inject constructor(
 ) : IAuthenticationRepository {
 
     override fun getAuthState(): Flow<Boolean> = callbackFlow {
-        trySend(firebaseAuth.currentUser != null)
-
         val authListener = FirebaseAuth.AuthStateListener { auth ->
             val user = auth.currentUser
-            trySend(user != null)
             if (user != null) {
                 errorReporter.setUserId(user.uid)
             }
         }
-
         firebaseAuth.addAuthStateListener(authListener)
+
+        val userCollector = launch {
+            userPreferences.getUser().collect { user ->
+                trySend(user != null || firebaseAuth.currentUser != null)
+            }
+        }
 
         awaitClose {
             firebaseAuth.removeAuthStateListener(authListener)
+            userCollector.cancel()
         }
     }
 
@@ -78,12 +85,31 @@ class AuthenticationRepository @Inject constructor(
         }
     }
 
+    override suspend fun continueAsGuest(): DomainResult<Unit> {
+        return try {
+            val guestUser = User(
+                uid = User.GUEST_UID,
+                email = "",
+                displayName = "Guest User",
+                photoUrl = null,
+                hasPassword = false,
+                currency = AppCurrency.DEFAULT
+            )
+            userPreferences.saveUser(guestUser)
+            DomainResult.Success(Unit)
+        } catch (e: Exception) {
+            errorReporter.recordException(e)
+            DomainResult.Failure(e)
+        }
+    }
+
     override suspend fun isUserLoggedIn(): Boolean {
         val user = firebaseAuth.currentUser
         if (user != null) {
             errorReporter.setUserId(user.uid)
+            return true
         }
-        return user != null
+        return userPreferences.getUser().firstOrNull() != null
     }
 
     override suspend fun register(authRequest: AuthenticationRequest): DomainResult<Unit> {

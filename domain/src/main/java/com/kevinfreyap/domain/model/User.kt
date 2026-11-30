@@ -7,4 +7,8 @@ data class User(
     val photoUrl: String?,
     val hasPassword: Boolean,
     val currency: AppCurrency
-)
+) {
+    companion object {
+        const val GUEST_UID = "local_guest"
+    }
+}

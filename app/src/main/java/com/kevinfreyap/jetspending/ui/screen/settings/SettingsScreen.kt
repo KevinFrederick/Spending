@@ -128,9 +128,15 @@ private fun SettingsContent(
                 ProfileCard(
                     state = state.profile,
                     onClick = {
-                        onNavigate(
-                            SettingsNavigation.NavigateToEditProfile
-                        )
+                        if (state.profile.isGuestUser) {
+                            onNavigate(
+                                SettingsNavigation.NavigateToSignUp
+                            )
+                        } else {
+                            onNavigate(
+                                SettingsNavigation.NavigateToEditProfile
+                            )
+                        }
                     }
                 )
             }
