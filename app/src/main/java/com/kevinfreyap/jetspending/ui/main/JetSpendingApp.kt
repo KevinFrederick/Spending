@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -72,7 +73,7 @@ fun JetSpendingApp(
                         }
                         MainEffect.NavigateToWeeklySummaryReport -> {
                             navController.navigate(Screen.Report.createRoute(fromWeeklyNotification = true)) {
-                                popUpTo(Screen.Dashboard.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = true
                                 }
                                 launchSingleTop = true
@@ -105,7 +106,7 @@ fun JetSpendingApp(
                         onNavigate = { route ->
                             if (currentRoute != route) {
                                 navController.navigate(route) {
-                                    popUpTo(Screen.Dashboard.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true
                                     }
                                     restoreState = true

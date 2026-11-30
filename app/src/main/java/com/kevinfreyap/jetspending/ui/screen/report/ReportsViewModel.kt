@@ -50,7 +50,15 @@ class ReportsViewModel @Inject constructor(
     getCurrency: GetCurrencyUseCase,
     private val getPeriodReport: GetPeriodReportUseCase,
 ): ViewModel(){
-    private val fromWeeklyNotification: Boolean = savedStateHandle.get<Boolean>("fromWeeklyNotification") ?: false
+    private val fromWeeklyNotification: Boolean = run {
+        when (
+            val raw = savedStateHandle.get<Any>("fromWeeklyNotification")
+        ) {
+            is Boolean -> raw
+            is String -> raw.toBoolean()
+            else -> false
+        }
+    }
 
     private val initialAnchorDate: LocalDate = if (fromWeeklyNotification) {
         val today = LocalDate.now()
