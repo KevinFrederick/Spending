@@ -65,6 +65,8 @@ import com.kevinfreyap.jetspending.ui.state.UiState
 import com.kevinfreyap.jetspending.ui.theme.JetSpendingTheme
 import com.kevinfreyap.jetspending.ui.theme.Theme
 import com.kevinfreyap.jetspending.ui.state.UiEvent
+import com.kevinfreyap.jetspending.utils.AppLinks
+import com.kevinfreyap.jetspending.utils.openUrl
 import kotlinx.coroutines.launch
 
 @Composable
@@ -145,6 +147,10 @@ fun PrivacySecurityScreen(
                         }
                     )
                 }
+            } else if (action == OnOpenPolicy) {
+                context.openUrl(
+                    url = AppLinks.PRIVACY_POLICY_URL
+                )
             } else {
                 viewModel.onAction(action)
             }
@@ -273,6 +279,28 @@ private fun PrivacySecurityContent(
                                     dialog = PrivacySecurityDialogType.DELETE_ACCOUNT
                                 )
                             )
+                        }
+                        else -> Unit
+                    }
+                }
+            )
+
+            Spacer(Modifier.height(32.dp))
+            
+            SettingsSection(
+                header = R.string.settings_header_privacy,
+                settings = listOf(
+                    SettingsItemState(
+                        type = SettingsItemType.PRIVACY_POLICY,
+                        iconRes = R.drawable.ic_description_24,
+                        name = R.string.settings_privacy_policy,
+                        description = R.string.description_settings_privacy_policy
+                    )
+                ),
+                onItemClick = { settingsItem ->
+                    when(settingsItem) {
+                        SettingsItemType.PRIVACY_POLICY -> {
+                            onAction(OnOpenPolicy)
                         }
                         else -> Unit
                     }

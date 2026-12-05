@@ -71,7 +71,7 @@ class PrivacySecurityViewModel @Inject constructor(
         _passwordForm,
         _resetEmail,
         _uiState
-    ) { (user, appLock, blockScreen), activeDialog, passwordForm, resetEmail, uiState ->
+    ) { [user, appLock, blockScreen], activeDialog, passwordForm, resetEmail, uiState ->
         PrivacySecurityState(
             isAppLockEnabled = appLock,
             isScreenshotBlockEnabled = blockScreen,
@@ -129,6 +129,7 @@ class PrivacySecurityViewModel @Inject constructor(
             PrivacySecurityAction.OnSubmitPassword -> submitPassword()
             PrivacySecurityAction.OnConfirmDelete -> confirmDeleteAccount()
             PrivacySecurityAction.OnSendResetEmail -> sendResetEmail()
+            else -> Unit
         }
     }
 

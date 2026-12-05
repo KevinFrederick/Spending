@@ -81,6 +81,7 @@
     <string name="settings_header_app_settings">APP SETTINGS</string>
     <string name="settings_header_app_access">APP ACCESS</string>
     <string name="settings_header_account">ACCOUNT</string>
+    <string name="settings_header_privacy">PRIVACY</string>
     <string name="settings_notification_type">NOTIFICATION TYPES</string>
 
     <string name="settings_base_currency">Base currency</string>
@@ -92,6 +93,7 @@
     <string name="settings_change_password">Change password</string>
     <string name="settings_create_password">Create password</string>
     <string name="settings_delete_account">Delete account</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_master_notification">Allow notifications</string>
     <string name="settings_notification_weekly_summary">Weekly summary</string>
     <string name="settings_notification_daily_reminder">Daily reminder</string>
@@ -240,6 +242,7 @@
     <string name="error_relogin">Please authenticate before create password.</string>
     <string name="error_wrong_account">Wrong account selected. Please select the Google account linked to this profile.</string>
     <string name="error_notification_permission_denied">Notification permission is required</string>
+    <string name="error_no_browser_to_open_link">No browser found to open link</string>
 
     <!-- Description -->
     <string name="description_settings_base_currency">Used for totals and conversions</string>
@@ -250,6 +253,7 @@
     <string name="description_settings_app_lock">Unlock with your fingerprint, face, or screen lock</string>
     <string name="description_settings_block_screenshot">Block screenshots, recordings, and recent app previews</string>
     <string name="description_settings_delete_account">Permanently remove your account and all data</string>
+    <string name="description_settings_privacy_policy">Understand how your data is handled</string>
     <string name="description_settings_password">Keep your account secure with a strong password</string>
     <string name="description_settings_master_notification">Receive reminders and updates</string>
     <string name="description_settings_weekly_summary">Get a weekly recap of your transactions</string>

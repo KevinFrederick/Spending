@@ -11,4 +11,5 @@ sealed interface PrivacySecurityAction {
     data object OnToggleAppLock: PrivacySecurityAction
     data object OnToggleBlockScreenshot: PrivacySecurityAction
     data object OnSendResetEmail: PrivacySecurityAction
+    data object OnOpenPolicy: PrivacySecurityAction
 }
