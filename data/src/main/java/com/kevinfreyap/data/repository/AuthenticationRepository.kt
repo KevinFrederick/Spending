@@ -335,6 +335,17 @@ class AuthenticationRepository @Inject constructor(
                 batch.commit().await()
             }
 
+            val settingsCollection = firestore.collection(USER_COLLECTION)
+                .document(uid)
+                .collection("settings")
+
+            val settingsSnapshot = settingsCollection.get().await()
+            if (!settingsSnapshot.isEmpty) {
+                val batch = firestore.batch()
+                settingsSnapshot.documents.forEach { doc -> batch.delete(doc.reference) }
+                batch.commit().await()
+            }
+
             firestore.collection(USER_COLLECTION)
                 .document(uid)
                 .delete()
