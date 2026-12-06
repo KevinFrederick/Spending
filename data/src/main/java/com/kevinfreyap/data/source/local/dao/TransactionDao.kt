@@ -62,7 +62,6 @@ interface TransactionDao {
     @Query("""
         SELECT DISTINCT t.stringDate
         FROM transactions t
-        WHERE t.stringDate NOT IN (SELECT dateKey FROM daily_rates)
     """)
     fun getDatesOfMissingRates(): Flow<List<String>>
 

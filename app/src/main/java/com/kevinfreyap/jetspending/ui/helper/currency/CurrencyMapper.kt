@@ -58,7 +58,7 @@ fun BigDecimal.toCompactChartAmount(
 fun String.cleanStringAmount(currency: AppCurrency): String? {
     var cleanAmount = this.replace(',', '.')
 
-    if (currency == AppCurrency.IDR) {
+    if (!currency.isFraction) {
         if (cleanAmount.contains('.')) return null
     }
 
