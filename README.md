@@ -1,8 +1,10 @@
-# Spending
+# Spending 
 
 Spending is a modern, offline-first Android personal finance and expense tracking application built entirely with Kotlin, Jetpack Compose, and Material 3. The app enables users to track daily expenses, visualize financial reports, manage multi-currency transactions with dynamic exchange rates, and protect their privacy with biometric security.
 
 The codebase strictly adheres to **Clean Architecture** principles across a multi-module setup (`:app`, `:data`, `:domain`), ensuring high testability, scalability, and strict separation of concerns.
+
+**[🌐 Homepage](https://kevinfrederick.github.io/Spending-Web/)**
 
 ---
 
