@@ -30,7 +30,8 @@ class TransactionMapper @Inject constructor(
             date = entity.transaction.date,
             stringDate = entity.transaction.stringDate,
             notes = entity.transaction.notes,
-            lastUpdated = entity.transaction.lastUpdated
+            lastUpdated = entity.transaction.lastUpdated,
+            isSynced = entity.transaction.isSynced
         )
     }
 
@@ -46,6 +47,7 @@ class TransactionMapper @Inject constructor(
             stringDate = domain.stringDate,
             notes = domain.notes,
             lastUpdated = domain.lastUpdated,
+            isSynced = domain.isSynced
         )
     }
 
@@ -112,7 +114,8 @@ class TransactionMapper @Inject constructor(
             } ?: Instant.now(),
             stringDate = firestore.stringDate,
             notes = firestore.notes,
-            lastUpdated = firestore.lastUpdated
+            lastUpdated = firestore.lastUpdated,
+            isSynced = true
         )
     }
 }

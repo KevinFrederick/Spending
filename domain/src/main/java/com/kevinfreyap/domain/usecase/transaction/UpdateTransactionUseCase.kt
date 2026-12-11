@@ -51,7 +51,8 @@ class UpdateTransactionUseCase @Inject constructor(
             date = date,
             stringDate = stringDate,
             notes = notes,
-            lastUpdated = System.currentTimeMillis()
+            lastUpdated = System.currentTimeMillis(),
+            isSynced = false
         )
 
         ensureRatesExist(stringDate)

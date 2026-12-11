@@ -362,7 +362,8 @@ class TransactionFormViewModel @Inject constructor(
             }
             is TransactionFormAction.TransactionMainAction.OnAmountChange -> {
                 _state.update { currentState ->
-                    val cleanAmount = action.amount.cleanStringAmount(_state.value.amountEntry.originalCurrency) ?: return
+                    val cleanAmount = action.amount.cleanStringAmount(_state.value.amountEntry.originalCurrency)
+                        ?: return@update currentState
 
                     val updatedAmountEntry = recalculateAmountEntry(
                         currentState.amountEntry.copy(
@@ -387,6 +388,10 @@ class TransactionFormViewModel @Inject constructor(
                     currentState.copy(
                         amountEntry = updatedAmountEntry
                     )
+                }
+
+                if (cachedRates == null) {
+                    loadExchangeRates(_state.value.date)
                 }
             }
             is TransactionFormAction.TransactionMainAction.OnCategorySelected -> {

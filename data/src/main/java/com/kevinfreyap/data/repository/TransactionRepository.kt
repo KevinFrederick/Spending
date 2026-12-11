@@ -150,7 +150,7 @@ class TransactionRepository @Inject constructor(
                     }
 
                     if (toInsert.isNotEmpty()) transactionDao.insertAllTransaction(toInsert)
-                    if (toDeleteIds.isNotEmpty()) transactionDao.deleteTransactionByIds(toDeleteIds)
+                    if (toDeleteIds.isNotEmpty()) transactionDao.deleteSyncedTransactionsByIds(toDeleteIds)
                 }
             }
         }
@@ -167,15 +167,20 @@ class TransactionRepository @Inject constructor(
             .copy(lastUpdated = currentTimeStamp)
         transactionDao.insertTransaction(entity)
 
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                insertTransactionToFirestore(transaction, currentTimeStamp)
-            } catch (e: Exception) {
-                errorReporter.setCustomKey("transaction_action", "insert_firestore")
-                errorReporter.log("Failed to insert transaction to Firestore: ${e.message}")
-                errorReporter.recordException(e)
+        val currentUser = fireAuth.currentUser
+        if (currentUser != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    insertTransactionToFirestore(transaction, currentTimeStamp)
+                    transactionDao.markAsSynced(transaction.id, currentTimeStamp)
+                } catch (e: Exception) {
+                    errorReporter.setCustomKey("transaction_action", "insert_firestore")
+                    errorReporter.log("Failed to insert transaction to Firestore: ${e.message}")
+                    errorReporter.recordException(e)
+                }
             }
         }
+
     }
 
     override suspend fun updateTransaction(transaction: Transaction) {
@@ -188,6 +193,7 @@ class TransactionRepository @Inject constructor(
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 insertTransactionToFirestore(transaction, currentTimeStamp)
+                transactionDao.markAsSynced(transaction.id, currentTimeStamp)
             } catch (e: Exception) {
                 errorReporter.setCustomKey("transaction_action", "update_firestore")
                 errorReporter.log("Failed to update transaction in Firestore: ${e.message}")

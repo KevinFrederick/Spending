@@ -48,6 +48,7 @@ import com.kevinfreyap.jetspending.utils.shimmerEffect
 fun TotalSummarySection(
     state: ReportTotalSummaryState,
     selectedType: TransactionType,
+    hasMissingRates: Boolean,
     onSelectType: (TransactionType) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -221,6 +222,21 @@ fun TotalSummarySection(
                 }
             }
 
+            AnimatedVisibility(
+                visible = hasMissingRates,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = stringResource(R.string.warning_rates_missing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Theme.custom.statusWarning,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -341,6 +357,7 @@ private fun TotalSummarySectionPreview() {
                 hasSpending = true
             ),
             selectedType = TransactionType.SPENDING,
+            hasMissingRates = true,
             onSelectType = {},
         )
     }

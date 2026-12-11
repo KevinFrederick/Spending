@@ -1,5 +1,6 @@
 package com.kevinfreyap.data.source.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -26,5 +27,7 @@ data class TransactionEntity(
     val date: Instant,
     val stringDate: String,
     val notes: String = "",
-    val lastUpdated: Long
+    val lastUpdated: Long,
+    @ColumnInfo(name = "isSynced", defaultValue = "0")
+    val isSynced: Boolean = false
 )

@@ -45,6 +45,8 @@ import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemContentType
+import androidx.paging.compose.itemKey
 import com.kevinfreyap.domain.model.TransactionType
 import com.kevinfreyap.jetspending.R
 import com.kevinfreyap.jetspending.ui.action.TransactionListAction
@@ -289,26 +291,22 @@ private fun StatusSuccess(
     isAppendLoading: Boolean,
 ) {
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxSize()
     ) {
         items(
             count = transactions.itemCount,
-            key = { index ->
-                when(
-                    val item = transactions[index]
-                ) {
-                    is TransactionsUI.Header -> "header_${item.header}_$index"
+            key = transactions.itemKey { item ->
+                when(item) {
+                    is TransactionsUI.Header -> "header_${item.header}"
                     is TransactionsUI.Item -> "item_${item.transaction.transactionId}"
-                    null -> "placeholder_$index"
                 }
             },
-            contentType = { index ->
-                when(transactions[index]) {
+            contentType = transactions.itemContentType { item ->
+                when(item) {
                     is TransactionsUI.Header -> "header"
                     is TransactionsUI.Item -> "item"
-                    null -> "placeholder"
                 }
             }
         ) { index ->
@@ -323,7 +321,7 @@ private fun StatusSuccess(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                top = if (index > 0) 16.dp else 4.dp,
+                                top = if (index > 0) 12.dp else 4.dp,
                             )
                     )
                 }
@@ -643,6 +641,45 @@ private fun TransactionListContentPreview_NoResult() {
         TransactionListContent(
             state = TransactionListState(
                 query = "a"
+            ),
+            transactions = lazyPagingItems,
+            onAction = {},
+            onNavigate = {}
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = Devices.PIXEL_9_PRO,
+    backgroundColor = 0xFFFAFCFB,
+    uiMode = UI_MODE_NIGHT_NO
+)
+@Preview(
+    showBackground = true,
+    device = Devices.PIXEL_9_PRO,
+    backgroundColor = 0xFF121214,
+    uiMode = UI_MODE_NIGHT_YES
+)
+@Composable
+private fun TransactionListContentPreview_Error() {
+    val loadStates = LoadStates(
+        refresh = LoadState.Error(IllegalStateException()),
+        prepend = LoadState.NotLoading(endOfPaginationReached = true),
+        append = LoadState.NotLoading(endOfPaginationReached = true)
+    )
+
+    val pagingData = PagingData.from(
+        data = emptyList<TransactionsUI>(),
+        sourceLoadStates = loadStates
+    )
+
+    val lazyPagingItems = flowOf(pagingData).collectAsLazyPagingItems()
+
+    JetSpendingTheme {
+        TransactionListContent(
+            state = TransactionListState(
+                query = "",
             ),
             transactions = lazyPagingItems,
             onAction = {},

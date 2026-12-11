@@ -13,5 +13,6 @@ data class Transaction(
     val date: Instant,
     val stringDate: String,
     val notes: String,
-    val lastUpdated: Long
+    val lastUpdated: Long,
+    val isSynced: Boolean
 )

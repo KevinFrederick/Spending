@@ -313,6 +313,7 @@ private fun ReportsSuccess(
     TotalSummarySection(
         state = state.summaryState,
         selectedType = selectedType,
+        hasMissingRates = state.hasMissingRates,
         onSelectType = { type ->
             onAction(
                 ReportsAction.OnTypeSelected(
@@ -419,6 +420,7 @@ private fun ReportsScreenPreview() {
                     isLowerSpending = true
                 ),
                 content = UiState.Success(ReportsContentState(
+                    hasMissingRates = true,
                     summaryState = ReportTotalSummaryState(
                         totalNet = "–900.000",
                         totalIncome = "100.000",

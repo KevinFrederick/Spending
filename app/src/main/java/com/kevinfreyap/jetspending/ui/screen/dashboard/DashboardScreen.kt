@@ -3,7 +3,9 @@ package com.kevinfreyap.jetspending.ui.screen.dashboard
 import android.content.res.Configuration.UI_MODE_NIGHT_NO
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -38,6 +41,7 @@ import com.kevinfreyap.jetspending.R
 import com.kevinfreyap.jetspending.ui.components.ViewTopBar
 import com.kevinfreyap.jetspending.ui.components.ViewCurrencyCard
 import com.kevinfreyap.jetspending.ui.components.ViewCurrencyCardPlaceholder
+import com.kevinfreyap.jetspending.ui.components.ViewPageStatus
 import com.kevinfreyap.jetspending.ui.components.ViewPrimaryButton
 import com.kevinfreyap.jetspending.ui.components.ViewPrimaryButtonPlaceholder
 import com.kevinfreyap.jetspending.ui.helper.date.DayGreeting
@@ -66,6 +70,7 @@ fun DashboardScreen(
     DashboardContent(
         state = state,
         onNavigate = onNavigate,
+        onRetry = viewModel::retry,
         modifier = modifier
     )
 }
@@ -74,6 +79,7 @@ fun DashboardScreen(
 private fun DashboardContent(
     state: UiState<DashboardState>,
     onNavigate: (DashboardNavigation) -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -104,10 +110,60 @@ private fun DashboardContent(
                     onNavigate = onNavigate
                 )
                 is UiState.ValidationErrors -> {}
-                is UiState.Failure -> {}
+                is UiState.Failure -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f)
+                    ) {
+                        DashboardError(
+                            throwable = state.throwable,
+                            onRetry = onRetry
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun DashboardError(
+    throwable: Throwable,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ViewPageStatus(
+        title = stringResource(R.string.error_something_went_wrong),
+        message = throwable.localizedMessage ?: stringResource(R.string.error_failed_to_load_transactions),
+        icon = {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(64.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = CircleShape
+                    )
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_priority_high_24),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        },
+        actionBtn = {
+            ViewPrimaryButton(
+                text = stringResource(R.string.btn_retry),
+                onClick = onRetry,
+                modifier = Modifier
+                    .fillMaxWidth(0.5f)
+            )
+        },
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -353,7 +409,8 @@ private fun DashboardContentPreview(){
                     )
                 )
             ),
-            onNavigate = {}
+            onNavigate = {},
+            onRetry = {}
         )
     }
 }
@@ -375,7 +432,31 @@ private fun DashboardContentPlaceholderPreview() {
     JetSpendingTheme {
         DashboardContent(
             state = UiState.Loading,
-            onNavigate = {}
+            onNavigate = {},
+            onRetry = {}
+        )
+    }
+}
+
+@Preview(
+    showBackground = true,
+    device = Devices.PIXEL_9_PRO,
+    backgroundColor = 0xFFFAFCFB,
+    uiMode = UI_MODE_NIGHT_NO
+)
+@Preview(
+    showBackground = true,
+    device = Devices.PIXEL_9_PRO,
+    backgroundColor = 0xFF121214,
+    uiMode = UI_MODE_NIGHT_YES
+)
+@Composable
+private fun DashboardContentErrorPreview() {
+    JetSpendingTheme {
+        DashboardContent(
+            state = UiState.Failure(IllegalStateException()),
+            onNavigate = {},
+            onRetry = {}
         )
     }
 }

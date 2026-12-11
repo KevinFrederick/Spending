@@ -6,6 +6,7 @@ import com.kevinfreyap.data.source.local.db.AppDatabase
 import com.kevinfreyap.data.source.local.dao.ExchangeRatesDao
 import com.kevinfreyap.data.source.local.dao.TransactionDao
 import com.kevinfreyap.data.source.local.db.MIGRATION_1_2
+import com.kevinfreyap.data.source.local.db.MIGRATION_2_3
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,7 +25,10 @@ class DatabaseModule {
             AppDatabase::class.java,
             "spending.db"
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3
+            )
             .build()
     }
 
