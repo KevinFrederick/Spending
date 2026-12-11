@@ -41,10 +41,10 @@ class ExchangeRatesRepository @Inject constructor(
 
         // Check Room
         val localData = exchangeRatesDao.getExchangeRatesOneShot(dateKey)
-        val isDataComplete = localData != null && requiredCurrencies.all { currencyCode ->
-            localData.rates.keys.contains(currencyCode)
+        val isLocalDataComplete = localData != null && requiredCurrencies.all { currencyCode ->
+            localData.rates.keys.any { it.equals(currencyCode, ignoreCase = true) }
         }
-        if (isDataComplete) return@withContext
+        if (isLocalDataComplete) return@withContext
 
         val isAuthenticated = firebaseAuth.currentUser != null
 
@@ -62,11 +62,11 @@ class ExchangeRatesRepository @Inject constructor(
                         val ratesEntity = exchangeRatesMapper.mapRatesFirestoreToEntity(firestoreRates)
                         exchangeRatesDao.insertRates(ratesEntity)
 
-                        val isDataComplete = requiredCurrencies.all {
-                            firestoreRates.rates.containsKey(it)
+                        val isFirestoreDataComplete = requiredCurrencies.all { currencyCode ->
+                            firestoreRates.rates.keys.any { it.equals(currencyCode, ignoreCase = true) }
                         }
 
-                        if (isDataComplete) {
+                        if (isFirestoreDataComplete) {
                             return@withContext
                         } else {
                             errorReporter.log("Firestore exchange rate data incomplete for date: $dateKey")

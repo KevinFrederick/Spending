@@ -52,16 +52,22 @@ interface TransactionDao {
     @Query("DELETE FROM transactions")
     suspend fun deleteAllTransactions()
 
-    @Query("DELETE FROM transactions WHERE id IN (:ids)")
-    suspend fun deleteTransactionByIds(ids: List<String>)
-
     @Query("DELETE FROM transactions WHERE id = :transactionId")
     suspend fun deleteTransactionById(transactionId: String)
+
+    @Query("DELETE FROM transactions WHERE id IN (:ids) AND isSynced = 1")
+    suspend fun deleteSyncedTransactionsByIds(ids: List<String>)
+
+    // Sync
+    @Query("UPDATE transactions SET isSynced = 1 WHERE id = :id AND lastUpdated = :lastUpdated")
+    suspend fun markAsSynced(id: String, lastUpdated: Long)
 
     // Check Rates
     @Query("""
         SELECT DISTINCT t.stringDate
         FROM transactions t
+        LEFT JOIN daily_rates r ON t.stringDate = r.dateKey
+        WHERE r.dateKey IS NULL
     """)
     fun getDatesOfMissingRates(): Flow<List<String>>
 
