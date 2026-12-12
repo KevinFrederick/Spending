@@ -15,8 +15,8 @@ import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
-import com.kevinfreyap.data.mapper.TransactionMapper
-import com.kevinfreyap.data.mapper.UserMapper
+import com.kevinfreyap.data.mapper.toDomain
+import com.kevinfreyap.data.mapper.toFirestore
 import com.kevinfreyap.data.source.local.UserPreferences
 import com.kevinfreyap.data.source.local.dao.TransactionDao
 import com.kevinfreyap.data.source.local.db.AppDatabase
@@ -43,8 +43,6 @@ class AuthenticationRepository @Inject constructor(
     private val userPreferences: UserPreferences,
     private val database: AppDatabase,
     private val transactionDao: TransactionDao,
-    private val userMapper: UserMapper,
-    private val transactionMapper: TransactionMapper,
     private val errorReporter: ErrorReporter,
 ) : IAuthenticationRepository {
 
@@ -65,7 +63,7 @@ class AuthenticationRepository @Inject constructor(
 
             if (user != null) {
                 errorReporter.setUserId(user.uid)
-                val (userFirestore, isNewAccount) = updateOrSaveToFirestore(user)
+                val [userFirestore, isNewAccount] = updateOrSaveToFirestore(user)
                 handleAuthResult(
                     firestoreUser = userFirestore,
                     isNewAccount = isNewAccount
@@ -126,9 +124,11 @@ class AuthenticationRepository @Inject constructor(
             }
             user.updateProfile(profileUpdates).await()
 
-            val userFirestore = userMapper.mapFirebaseUserToFirestoreUser(user).copy(
-                name = defaultName
-            )
+            val userFirestore = user
+                .toFirestore()
+                .copy(
+                    name = defaultName
+                )
 
             firestore.collection(USER_COLLECTION)
                 .document(user.uid)
@@ -161,7 +161,7 @@ class AuthenticationRepository @Inject constructor(
 
             errorReporter.setUserId(user.uid)
 
-            val (userFirestore, isNewAccount) = updateOrSaveToFirestore(user)
+            val [userFirestore, isNewAccount] = updateOrSaveToFirestore(user)
             handleAuthResult(
                 firestoreUser = userFirestore,
                 isNewAccount = isNewAccount
@@ -389,9 +389,11 @@ class AuthenticationRepository @Inject constructor(
                     .getOrDefault(AppCurrency.DEFAULT)
             }
 
-            val domainUser = userMapper.mapFirebaseUserToUser(firestoreUser).copy(
-                currency = finalCurrency
-            )
+            val domainUser = firestoreUser
+                .toDomain()
+                .copy(
+                    currency = finalCurrency
+                )
 
             if (wasGuest) {
                 migrateGuestTransactionsToFirestore(newUid = domainUser.uid)
@@ -423,7 +425,7 @@ class AuthenticationRepository @Inject constructor(
             }
 
             val firestoreUser = snapshot.toObject(UserFirestore::class.java)
-                ?: userMapper.mapFirebaseUserToFirestoreUser(user)
+                ?: user.toFirestore()
 
             Log.d("Auth", firestoreUser.name)
 
@@ -452,9 +454,11 @@ class AuthenticationRepository @Inject constructor(
                 errorReporter.log("Failed to update Firebase Auth profile: ${e.message}")
             }
 
-            val restoredUser = userMapper.mapFirebaseUserToFirestoreUser(user).copy(
-                name = fallbackName
-            )
+            val restoredUser = user
+                .toFirestore()
+                .copy(
+                    name = fallbackName
+                )
 
             try {
                 userDocRef.set(restoredUser, SetOptions.merge()).await()
@@ -496,7 +500,7 @@ class AuthenticationRepository @Inject constructor(
             val batch = firestore.batch()
             chunk.forEach { entity ->
                 val docRef = userTransactionsRef.document(entity.id)
-                val dto = transactionMapper.mapTransactionEntityToFirestore(entity)
+                val dto = entity.toFirestore()
                 batch.set(docRef, dto, SetOptions.merge())
             }
             batch.commit().await()

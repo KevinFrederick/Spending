@@ -2,12 +2,12 @@ package com.kevinfreyap.data.repository
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.kevinfreyap.data.BuildConfig
-import com.kevinfreyap.data.mapper.ExchangeRatesMapper
+import com.kevinfreyap.data.mapper.toDomain
+import com.kevinfreyap.data.mapper.toEntity
+import com.kevinfreyap.data.mapper.toFirestore
 import com.kevinfreyap.data.source.local.dao.ExchangeRatesDao
 import com.kevinfreyap.data.source.remote.firebase.ExchangeRatesFirestore
 import com.kevinfreyap.data.source.remote.retrofit.network.ApiService
-import com.kevinfreyap.data.utils.DataConstants.BASE_CURRENCY_QUERY
 import com.kevinfreyap.data.utils.DataConstants.EXCHANGE_RATES_COLLECTION
 import com.kevinfreyap.domain.error.ErrorReporter
 import com.kevinfreyap.domain.model.AppCurrency
@@ -29,11 +29,10 @@ class ExchangeRatesRepository @Inject constructor(
     private val exchangeRatesDao: ExchangeRatesDao,
     private val firestore: FirebaseFirestore,
     private val firebaseAuth: FirebaseAuth,
-    private val exchangeRatesMapper: ExchangeRatesMapper,
     private val errorReporter: ErrorReporter,
 ): IExchangeRatesRepository {
     override suspend fun getRates(dateKey: String): ExchangeRates? {
-        return exchangeRatesDao.getExchangeRatesByDate(dateKey)?.let { exchangeRatesMapper.mapRatesEntityToDomain(it) }
+        return exchangeRatesDao.getExchangeRatesByDate(dateKey)?.toDomain()
     }
 
     override suspend fun ensureRatesExist(dateKey: String) = withContext(Dispatchers.IO) {
@@ -59,7 +58,7 @@ class ExchangeRatesRepository @Inject constructor(
                 if (snapshot.exists()) {
                     val firestoreRates = snapshot.toObject(ExchangeRatesFirestore::class.java)
                     if (firestoreRates != null) {
-                        val ratesEntity = exchangeRatesMapper.mapRatesFirestoreToEntity(firestoreRates)
+                        val ratesEntity = firestoreRates.toEntity()
                         exchangeRatesDao.insertRates(ratesEntity)
 
                         val isFirestoreDataComplete = requiredCurrencies.all { currencyCode ->
@@ -82,16 +81,19 @@ class ExchangeRatesRepository @Inject constructor(
 
         // Check API
         try {
-            val baseUrl = String.format(BuildConfig.CURRENCY_URL, dateKey)
-            val fullUrl = "${baseUrl}currencies/${BASE_CURRENCY_QUERY}.json"
+            val currencies = AppCurrency.entries.joinToString(",") { it.name }
 
-            val apiResponse = apiService.getCurrencyExchange(fullUrl)
+            val apiResponse = apiService.getCurrencyExchange(
+                base = "USD",
+                quotes = currencies,
+                date = dateKey
+            )
 
-            val entity = exchangeRatesMapper.mapRatesResponseToEntity(apiResponse)
+            val entity = apiResponse.toEntity()
             exchangeRatesDao.insertRates(entity)
 
             if (isAuthenticated) {
-                val firestoreObj = exchangeRatesMapper.mapRatesResponseToFirestore(apiResponse)
+                val firestoreObj = apiResponse.toFirestore()
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         firestore.collection(EXCHANGE_RATES_COLLECTION)
@@ -126,7 +128,7 @@ class ExchangeRatesRepository @Inject constructor(
                     val rates = snapshot.documents.mapNotNull { documentSnapshot ->
                         documentSnapshot.toObject(ExchangeRatesFirestore::class.java)
                     }.map { ratesFirestore ->
-                        exchangeRatesMapper.mapRatesFirestoreToEntity(ratesFirestore)
+                        ratesFirestore.toEntity()
                     }
 
                     CoroutineScope(Dispatchers.IO).launch {

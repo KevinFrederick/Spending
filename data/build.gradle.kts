@@ -21,7 +21,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
 
-        buildConfigField("String", "CURRENCY_URL", "\"https://%s.currency-api.pages.dev/v1/\"")
+        buildConfigField("String", "CURRENCY_URL", "\"https://api.frankfurter.dev/\"")
     }
 
     buildTypes {

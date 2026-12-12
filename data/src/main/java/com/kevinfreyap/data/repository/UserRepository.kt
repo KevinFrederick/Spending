@@ -5,7 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.userProfileChangeRequest
 import com.google.firebase.firestore.FirebaseFirestore
-import com.kevinfreyap.data.mapper.NotificationPrefMapper
+import com.kevinfreyap.data.mapper.toFirestore
 import com.kevinfreyap.data.source.local.UserPreferences
 import com.kevinfreyap.data.source.remote.firebase.UserFirestore
 import com.kevinfreyap.data.utils.DataConstants.NOTIFICATION_SUB_DOCUMENT
@@ -33,7 +33,6 @@ class UserRepository @Inject constructor(
     private val userPreferences: UserPreferences,
     private val firebaseAuth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val notificationMapper: NotificationPrefMapper,
     private val errorReporter: ErrorReporter,
 ): IUserRepository {
     override fun getUserProfile(): Flow<User?> = callbackFlow {
@@ -208,7 +207,7 @@ class UserRepository @Inject constructor(
 
         if (currentUser != null) {
             try {
-                val notificationFirestore = notificationMapper.mapNotificationPreferenceToFirestore(notificationPref)
+                val notificationFirestore = notificationPref.toFirestore()
 
                 firestore.collection(USER_COLLECTION)
                     .document(currentUser.uid)

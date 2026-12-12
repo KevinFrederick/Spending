@@ -60,7 +60,7 @@ JetSpending is structured as a 3-module Clean Architecture codebase following th
 * **Local Storage**:
   * **Room**: Local SQLite relational database with Paging 3 support.
   * **Preferences DataStore**: Reactive type-safe user settings and session caching.
-* **Networking**: Retrofit 2, Gson, OkHttp
+* **Networking & External APIs**: Retrofit 2, Gson, OkHttp, [Frankfurter Currency API](https://api.frankfurter.dev/) (Daily & Historical Exchange Rates)
 * **Cloud & Backend**: Firebase Authentication & Cloud Firestore
 * **Observability & Analytics**: Firebase Crashlytics & Firebase Analytics (via domain `ErrorReporter` interface)
 * **Asynchronous Programming**: Kotlin Coroutines & `Flow` / `StateFlow`

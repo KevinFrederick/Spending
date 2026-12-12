@@ -8,7 +8,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
-import com.kevinfreyap.data.mapper.TransactionMapper
+import com.kevinfreyap.data.mapper.toDomain
+import com.kevinfreyap.data.mapper.toEntity
+import com.kevinfreyap.data.mapper.toFirestore
 import com.kevinfreyap.data.source.local.dao.TransactionDao
 import com.kevinfreyap.data.source.local.entity.TransactionEntity
 import com.kevinfreyap.data.source.remote.firebase.TransactionFirestore
@@ -38,7 +40,6 @@ import javax.inject.Singleton
 class TransactionRepository @Inject constructor(
     private val transactionDao: TransactionDao,
     private val transactionQuery: TransactionQuery,
-    private val transactionMapper: TransactionMapper,
     private val firestore: FirebaseFirestore,
     private val fireAuth: FirebaseAuth,
     private val errorReporter: ErrorReporter,
@@ -61,7 +62,7 @@ class TransactionRepository @Inject constructor(
         return pager.flow
             .map { pagingData ->
                 pagingData.map { populatedTransaction ->
-                    transactionMapper.mapTransactionEntityToDomainWithRates(populatedTransaction)
+                    populatedTransaction.toDomain()
                 }
             }
     }
@@ -70,7 +71,7 @@ class TransactionRepository @Inject constructor(
         return transactionDao.getLatestTransactions(limit)
             .map { populatedTransactions ->
                 populatedTransactions.map { populatedTransaction ->
-                    transactionMapper.mapTransactionEntityToDomainWithRates(populatedTransaction)
+                    populatedTransaction.toDomain()
                 }
             }
     }
@@ -78,9 +79,7 @@ class TransactionRepository @Inject constructor(
     override fun getTransactionById(transactionId: String): Flow<TransactionWithRates?> {
         return transactionDao.getTransactionById(transactionId)
             .map { transaction ->
-                transaction?.let {
-                    transactionMapper.mapTransactionEntityToDomainWithRates(it)
-                }
+                transaction?.toDomain()
             }
     }
 
@@ -91,7 +90,7 @@ class TransactionRepository @Inject constructor(
     override fun getAllTimeTransactions(): Flow<List<TransactionMathWithRates>> {
         return transactionDao.getAllTransactionsForBalance().map { transactionMaths ->
             transactionMaths.map { transactionMath ->
-                transactionMapper.mapTransactionMathEntityToDomainWithRates(transactionMath)
+                transactionMath.toDomain()
             }
         }
     }
@@ -102,7 +101,7 @@ class TransactionRepository @Inject constructor(
     ): Flow<List<TransactionMathWithRates>> {
         return transactionDao.getTransactionsByTimeFrame(start, end).map { transactionMaths ->
             transactionMaths.map { transactionMath ->
-                transactionMapper.mapTransactionMathEntityToDomainWithRates(transactionMath)
+                transactionMath.toDomain()
             }
         }
     }
@@ -140,7 +139,7 @@ class TransactionRepository @Inject constructor(
                             DocumentChange.Type.MODIFIED -> {
                                 val firestoreModel = change.document.toObject(TransactionFirestore::class.java)
                                 toInsert.add(
-                                    transactionMapper.mapTransactionFirestoreToEntity(firestoreModel)
+                                    firestoreModel.toEntity()
                                 )
                             }
                             DocumentChange.Type.REMOVED -> {
@@ -163,7 +162,8 @@ class TransactionRepository @Inject constructor(
     override suspend fun insertTransaction(transaction: Transaction) {
         val currentTimeStamp = System.currentTimeMillis()
 
-        val entity = transactionMapper.mapTransactionDomainToEntity(transaction)
+        val entity = transaction
+            .toEntity()
             .copy(lastUpdated = currentTimeStamp)
         transactionDao.insertTransaction(entity)
 
@@ -186,7 +186,8 @@ class TransactionRepository @Inject constructor(
     override suspend fun updateTransaction(transaction: Transaction) {
         val currentTimeStamp = System.currentTimeMillis()
 
-        val entity = transactionMapper.mapTransactionDomainToEntity(transaction)
+        val entity = transaction
+            .toEntity()
             .copy(lastUpdated = currentTimeStamp)
         transactionDao.updateTransaction(entity)
 
@@ -219,7 +220,8 @@ class TransactionRepository @Inject constructor(
     private suspend fun insertTransactionToFirestore(transaction: Transaction, timeStamp: Long) {
         val currentUserId = fireAuth.currentUser?.uid ?: return
 
-        val transactionFirestore = transactionMapper.mapTransactionDomainToFirestore(transaction)
+        val transactionFirestore = transaction
+            .toFirestore()
             .copy(lastUpdated = timeStamp)
 
         firestore.collection(USER_COLLECTION)
