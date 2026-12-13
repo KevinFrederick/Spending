@@ -18,6 +18,7 @@ local.properties
 google-services.json
 *.jks
 *.keystore
+keystore.properties
 *.pem
 *.p12
 *.hprof
@@ -25,3 +26,14 @@ google-services.json
 .idea/dictionaries
 .idea/jarRepositories.xml
 .idea/compiler.xml
+*.aab
+*.apk
+# Module-level build folders (note: /build only matches root, not :app/build, :data/build, :domain/build)
+**/build/
+
+# Play Console encrypted private key export (if you checked "Export encrypted key" in Android Studio)
+private_key.pepk
+*.pepk
+
+# R8 / ProGuard mapping files generated during release builds
+mapping.txt
