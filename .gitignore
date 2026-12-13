@@ -37,3 +37,6 @@ private_key.pepk
 
 # R8 / ProGuard mapping files generated during release builds
 mapping.txt
+
+app/release/
+output-metadata.json
